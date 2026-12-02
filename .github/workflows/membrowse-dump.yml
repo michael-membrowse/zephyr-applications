@@ -1,0 +1,39 @@
+name: MemBrowse dump
+
+# Builds two ESP32 apps with the repository's own steps and uploads the
+# generated linker script, ELF and map, to test the MemBrowse parser on them.
+on:
+  push:
+    branches: [membrowse-dump]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {app: prusa_cam, flags: --sysbuild}
+          - {app: rasprover, flags: --sysbuild}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+        with:
+          cache: true
+      - run: mise run sync
+      - run: mise run west-update
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          mise run sdk-install
+          mise run blobs-fetch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: mise run app ${{ matrix.app }} ${{ matrix.flags }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.app }}
+          path: |
+            builds/${{ matrix.app }}/${{ matrix.app }}/zephyr/linker.cmd
+            builds/${{ matrix.app }}/${{ matrix.app }}/zephyr/zephyr.elf
+            builds/${{ matrix.app }}/${{ matrix.app }}/zephyr/zephyr.map
